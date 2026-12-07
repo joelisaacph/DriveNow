@@ -1,0 +1,102 @@
+@page "/admin/cars"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@inject CarService Service
+<PageTitle>Manage cars - DriveNow</PageTitle>
+<h1>Manage cars</h1>
+<p class="muted">Add and remove vehicles in the fleet.</p>
+@if (loading) { <p>Loading cars...</p> }
+@if (!string.IsNullOrWhiteSpace(error)) { <div class="api-error">@error</div> }
+@if (!loading && cars.Count == 0) { <p>No cars found.</p> }
+@if (cars.Count > 0)
+{
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Make</th><th>Model</th><th>Year</th><th>Daily rate</th><th>Registration</th><th>Status</th><th></th></tr></thead>
+        <tbody>@foreach (var car in cars) {
+            <tr><td>@car.Make</td><td>@car.Model</td><td>@car.Year</td><td>@car.DailyRate.ToString("C")</td><td>@car.Registration</td><td>@car.Status</td>
+            <td class="text-nowrap">
+                <button class="btn btn-sm btn-outline-dark me-1" @onclick="() => Edit(car)">Edit</button>
+                <button class="btn btn-sm btn-outline-danger" @onclick="() => Delete(car.Id)">Delete</button>
+            </td></tr>
+        }</tbody>
+    </table></div>
+}
+<h2 class="mt-4">Add a car</h2>
+<EditForm Model="newCar" OnValidSubmit="Add" FormName="AddCarForm">
+    <DataAnnotationsValidator /><ValidationSummary />
+    <div class="row g-2">
+        <div class="col-md-2"><InputText class="form-control" placeholder="Make" @bind-Value="newCar.Make" /></div>
+        <div class="col-md-2"><InputText class="form-control" placeholder="Model" @bind-Value="newCar.Model" /></div>
+        <div class="col-md-2"><InputNumber class="form-control" @bind-Value="newCar.Year" /></div>
+        <div class="col-md-2"><InputNumber class="form-control" placeholder="Daily rate" @bind-Value="newCar.DailyRate" /></div>
+        <div class="col-md-2"><InputText class="form-control" placeholder="Registration" @bind-Value="newCar.Registration" /></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100">Add car</button></div>
+    </div>
+</EditForm>
+@if (editingCar is not null)
+{
+    <h2 class="mt-4">Edit car</h2>
+    <EditForm Model="editingCar" OnValidSubmit="SaveEdit" FormName="EditCarForm">
+        <DataAnnotationsValidator /><ValidationSummary />
+        <div class="row g-2">
+            <div class="col-md-2"><InputText class="form-control" @bind-Value="editingCar.Make" /></div>
+            <div class="col-md-2"><InputText class="form-control" @bind-Value="editingCar.Model" /></div>
+            <div class="col-md-2"><InputNumber class="form-control" @bind-Value="editingCar.Year" /></div>
+            <div class="col-md-2"><InputNumber class="form-control" @bind-Value="editingCar.DailyRate" /></div>
+            <div class="col-md-2"><InputText class="form-control" @bind-Value="editingCar.Registration" /></div>
+            <div class="col-md-2"><InputSelect class="form-select" @bind-Value="editingCar.Status"><option>Available</option><option>Unavailable</option></InputSelect></div>
+        </div>
+        <button class="btn btn-primary mt-2">Save changes</button>
+        <button type="button" class="btn btn-outline-secondary mt-2 ms-2" @onclick="() => editingCar = null">Cancel</button>
+    </EditForm>
+}
+@code {
+    private Car? editingCar;
+    private List<Car> cars = new();
+    private Car newCar = new();
+    private bool loading = true;
+    private string error = "";
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load()
+    {
+        try { cars = await Service.GetCarsAsync(); error = ""; }
+        catch (Exception ex) { error = $"Could not load cars: {ex.Message}"; }
+        finally { loading = false; }
+    }
+    private async Task Add()
+    {
+        try
+        {
+            if (await Service.AddCarAsync(newCar)) { newCar = new Car(); await Load(); }
+            else error = "The API did not accept the new car.";
+        }
+        catch (Exception ex) { error = ex.Message; }
+    }
+    private void Edit(Car car) => editingCar = new Car
+    {
+        Id = car.Id, Make = car.Make, Model = car.Model, Year = car.Year,
+        DailyRate = car.DailyRate, Registration = car.Registration, Status = car.Status
+    };
+    private async Task SaveEdit()
+    {
+        if (editingCar is null) return;
+        try
+        {
+            if (await Service.UpdateCarAsync(editingCar.Id.ToString(), editingCar))
+            {
+                editingCar = null;
+                await Load();
+            }
+            else error = "The API could not update this car.";
+        }
+        catch (Exception ex) { error = ex.Message; }
+    }
+    private async Task Delete(int id)
+    {
+        try
+        {
+            if (await Service.DeleteCarAsync(id.ToString())) await Load();
+            else error = "The API could not delete this car.";
+        }
+        catch (Exception ex) { error = ex.Message; }
+    }
+}

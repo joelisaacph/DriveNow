@@ -1,0 +1,38 @@
+@page "/login"
+@using System.ComponentModel.DataAnnotations
+@inject AuthService Auth
+@inject NavigationManager Nav
+<PageTitle>Login - DriveNow</PageTitle>
+<div class="login-wrap">
+    <div class="login-card">
+        <h1>DriveNow</h1><p>Sign in to your account</p>
+        <EditForm Model="model" OnValidSubmit="Submit" FormName="LoginForm">
+            <DataAnnotationsValidator />
+            <label>Username or email</label>
+            <InputText class="form-control" @bind-Value="model.Username" />
+            <ValidationMessage For="() => model.Username" />
+            <label>Password</label>
+            <InputText type="password" class="form-control" @bind-Value="model.Password" />
+            <ValidationMessage For="() => model.Password" />
+            @if (!string.IsNullOrWhiteSpace(error)) { <p class="form-error">@error</p> }
+            <button class="yellow-button full-width">Login</button>
+        </EditForm>
+        <p class="login-bottom">New customer? <a href="/register">Create an account</a></p>
+        <small>Admin demo: admin / DriveNow123!</small>
+    </div>
+</div>
+@code {
+    private LoginModel model = new();
+    private string error = "";
+    private void Submit()
+    {
+        if (!Auth.Login(model.Username, model.Password)) { error = "Incorrect username or password."; return; }
+        var admin = model.Username.Equals(AuthService.AdminUsername, StringComparison.OrdinalIgnoreCase);
+        Nav.NavigateTo(admin ? "/admin" : "/");
+    }
+    private class LoginModel
+    {
+        [Required] public string Username { get; set; } = "";
+        [Required] public string Password { get; set; } = "";
+    }
+}

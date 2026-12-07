@@ -1,0 +1,19 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                <div class="container py-5">
+                    <h2>Login required</h2>
+                    <p>Please sign in to open this page.</p>
+                    <a class="btn btn-primary" href="/login">Login</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(Layout.MainLayout)">
+            <div class="container py-5"><h1>Page not found</h1><a href="/">Return home</a></div>
+        </LayoutView>
+    </NotFound>
+</Router>

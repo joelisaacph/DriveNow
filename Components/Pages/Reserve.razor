@@ -1,0 +1,82 @@
+@page "/reserve/{CarId:int}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Customer")]
+@inject CarService CarService
+@inject BookingService BookingService
+@inject LocationService LocationService
+@inject AuthenticationStateProvider StateProvider
+@inject NavigationManager Nav
+<PageTitle>Book a car - DriveNow</PageTitle>
+<h1>Book your car</h1>
+@if (loading) { <p>Loading...</p> }
+else if (!string.IsNullOrWhiteSpace(error)) { <div class="api-error">@error</div> }
+else if (car is not null)
+{
+    <div class="form-panel">
+        <h2>@car.Make @car.Model</h2>
+        <p>@car.Year · @car.DailyRate.ToString("C") per day</p>
+        <EditForm Model="booking" OnValidSubmit="Submit" FormName="CustomerBookingForm">
+            <DataAnnotationsValidator /><ValidationSummary />
+            <label>Pick-up location</label>
+            <InputSelect class="form-select" @bind-Value="booking.LocationId">
+                <option value="0">Choose a location</option>
+                @foreach (var location in locations) { <option value="@location.Id">@location.City - @location.Name</option> }
+            </InputSelect>
+            <div class="row mt-2">
+                <div class="col-md-6"><label>Pick-up date</label><InputDate class="form-control" @bind-Value="booking.StartDate" /></div>
+                <div class="col-md-6"><label>Return date</label><InputDate class="form-control" @bind-Value="booking.EndDate" /></div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(error)) { <p class="form-error">@error</p> }
+            <button class="yellow-button mt-3">Confirm booking</button>
+        </EditForm>
+    </div>
+}
+@code {
+    [Parameter] public int CarId { get; set; }
+    [SupplyParameterFromQuery(Name = "locationId")] public string? SelectedLocationId { get; set; }
+    [SupplyParameterFromQuery(Name = "startDate")] public DateTime? SelectedStartDate { get; set; }
+    [SupplyParameterFromQuery(Name = "endDate")] public DateTime? SelectedEndDate { get; set; }
+    private Car? car;
+    private List<Location> locations = new();
+    private Booking booking = new();
+    private bool loading = true;
+    private string error = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            car = await CarService.GetCarAsync(CarId.ToString());
+            locations = await LocationService.GetLocationsAsync();
+            if (int.TryParse(SelectedLocationId, out var selectedLocationId))
+                booking.LocationId = selectedLocationId;
+            if (SelectedStartDate.HasValue) booking.StartDate = SelectedStartDate.Value;
+            if (SelectedEndDate.HasValue) booking.EndDate = SelectedEndDate.Value;
+            if (car is null) error = "This car could not be found.";
+            else if (!string.Equals(car.Status, "Available", StringComparison.OrdinalIgnoreCase)) error = "This car is not available.";
+        }
+        catch (Exception ex) { error = $"Could not load booking details: {ex.Message}"; }
+        finally { loading = false; }
+    }
+
+    private async Task Submit()
+    {
+        if (car is null) return;
+        if (booking.LocationId <= 0) { error = "Please choose a pick-up location."; return; }
+        if (booking.StartDate.Date < DateTime.Today || booking.EndDate.Date <= booking.StartDate.Date)
+        { error = "Choose valid pick-up and return dates."; return; }
+
+        try
+        {
+            var current = await StateProvider.GetAuthenticationStateAsync();
+            booking.CustomerName = current.User.Identity?.Name ?? "";
+            booking.CarId = CarId;
+            var existing = await BookingService.GetBookingsAsync();
+            if (existing.Any(b => b.CarId == booking.CarId && booking.StartDate.Date < b.EndDate.Date && booking.EndDate.Date > b.StartDate.Date))
+            { error = "This car is already booked for the selected dates."; return; }
+
+            if (await BookingService.AddBookingAsync(booking)) Nav.NavigateTo("/my-bookings");
+            else error = "The API did not accept the booking.";
+        }
+        catch (Exception ex) { error = $"Could not create the booking: {ex.Message}"; }
+    }
+}

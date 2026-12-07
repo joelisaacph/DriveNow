@@ -1,0 +1,40 @@
+@page "/register"
+@using System.ComponentModel.DataAnnotations
+@inject AuthService Auth
+@inject NavigationManager Nav
+<PageTitle>Register - DriveNow</PageTitle>
+<div class="login-wrap">
+    <div class="login-card">
+        <h1>Create an account</h1><p>Register to book a car with DriveNow</p>
+        <EditForm Model="model" OnValidSubmit="Submit" FormName="RegisterForm">
+            <DataAnnotationsValidator />
+            <label>Email</label>
+            <InputText type="email" class="form-control" @bind-Value="model.Email" />
+            <ValidationMessage For="() => model.Email" />
+            <label>Password</label>
+            <InputText type="password" class="form-control" @bind-Value="model.Password" />
+            <ValidationMessage For="() => model.Password" />
+            <label>Confirm password</label>
+            <InputText type="password" class="form-control" @bind-Value="model.ConfirmPassword" />
+            @if (!string.IsNullOrWhiteSpace(error)) { <p class="form-error">@error</p> }
+            <button class="yellow-button full-width">Create account</button>
+        </EditForm>
+        <p class="login-bottom">Already have an account? <a href="/login">Login</a></p>
+    </div>
+</div>
+@code {
+    private RegisterModel model = new();
+    private string error = "";
+    private void Submit()
+    {
+        if (model.Password != model.ConfirmPassword) { error = "The passwords do not match."; return; }
+        if (!Auth.Register(model.Email, model.Password)) { error = "This email is already registered."; return; }
+        Nav.NavigateTo("/login");
+    }
+    private class RegisterModel
+    {
+        [Required, EmailAddress] public string Email { get; set; } = "";
+        [Required, MinLength(6)] public string Password { get; set; } = "";
+        [Required] public string ConfirmPassword { get; set; } = "";
+    }
+}

@@ -1,0 +1,78 @@
+@page "/locations"
+@inject LocationService Service
+@inject NavigationManager Nav
+<PageTitle>Locations - DriveNow</PageTitle>
+
+<section class="page-heading">
+    <p class="eyebrow">FIND US</p>
+    <h1>Our locations</h1>
+    <p>Select a branch to see cars available for pick-up there.</p>
+</section>
+
+<input class="form-control location-search" placeholder="Search by city or address..."
+       @bind="search" @bind:event="oninput" />
+
+@if (loading)
+{
+    <p>Loading locations...</p>
+}
+else if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="api-error">@error</div>
+}
+else if (!Filtered.Any())
+{
+    <p>No locations match your search.</p>
+}
+else
+{
+    <div class="location-grid">
+        @foreach (var location in Filtered)
+        {
+            <article class="location-card">
+                <p class="eyebrow">PICK-UP BRANCH</p>
+                <h2>@location.City</h2>
+                <h3>@location.Name</h3>
+                <p>@location.Address</p>
+                @if (!string.IsNullOrWhiteSpace(location.Phone))
+                {
+                    <p>@location.Phone</p>
+                }
+                <button class="yellow-button" @onclick="() => ChooseLocation(location.Id)">
+                    Choose this location
+                </button>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    private List<Location> locations = new();
+    private string search = "";
+    private bool loading = true;
+    private string error = "";
+
+    private IEnumerable<Location> Filtered => locations.Where(x =>
+        $"{x.Name} {x.Address} {x.City}".Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            locations = await Service.GetLocationsAsync();
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not load locations from the API: {ex.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void ChooseLocation(int id)
+    {
+        Nav.NavigateTo($"/cars?locationId={id}");
+    }
+}

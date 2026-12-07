@@ -1,0 +1,40 @@
+@page "/admin/bookings"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@inject BookingService Service
+<PageTitle>All bookings - DriveNow</PageTitle>
+<h1>All bookings</h1>
+<p class="muted">Bookings made by DriveNow customers.</p>
+@if (loading) { <p>Loading bookings...</p> }
+else if (!string.IsNullOrWhiteSpace(error)) { <div class="api-error">@error</div> }
+else if (!bookings.Any()) { <p>There are no bookings yet.</p> }
+else
+{
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Customer</th><th>Car ID</th><th>Location ID</th><th>Pick-up</th><th>Return</th><th></th></tr></thead>
+        <tbody>@foreach (var booking in bookings) {
+            <tr><td>@booking.CustomerName</td><td>@booking.CarId</td><td>@booking.LocationId</td><td>@booking.StartDate.ToShortDateString()</td><td>@booking.EndDate.ToShortDateString()</td>
+            <td><button class="btn btn-sm btn-outline-danger" @onclick="() => Delete(booking.Id)">Delete</button></td></tr>
+        }</tbody>
+    </table></div>
+}
+@code {
+    private List<Booking> bookings = new();
+    private bool loading = true;
+    private string error = "";
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load()
+    {
+        try { bookings = await Service.GetBookingsAsync(); error = ""; }
+        catch (Exception ex) { error = $"Could not load bookings from the API: {ex.Message}"; }
+        finally { loading = false; }
+    }
+    private async Task Delete(int id)
+    {
+        try
+        {
+            if (await Service.DeleteBookingAsync(id.ToString())) await Load();
+            else error = "The API could not delete this booking.";
+        }
+        catch (Exception ex) { error = ex.Message; }
+    }
+}

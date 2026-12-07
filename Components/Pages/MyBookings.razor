@@ -1,0 +1,36 @@
+@page "/my-bookings"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Customer")]
+@inject BookingService Service
+@inject AuthenticationStateProvider StateProvider
+<PageTitle>My bookings - DriveNow</PageTitle>
+<h1>My bookings</h1>
+<p class="muted">Your own reservations.</p>
+@if (loading) { <p>Loading your bookings...</p> }
+else if (!string.IsNullOrWhiteSpace(error)) { <div class="api-error">@error</div> }
+else if (!bookings.Any()) { <p>You have no bookings yet. <a href="/cars">Browse available cars</a>.</p> }
+else
+{
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Car ID</th><th>Location ID</th><th>Pick-up</th><th>Return</th></tr></thead>
+        <tbody>@foreach (var booking in bookings) {
+            <tr><td>@booking.CarId</td><td>@booking.LocationId</td><td>@booking.StartDate.ToShortDateString()</td><td>@booking.EndDate.ToShortDateString()</td></tr>
+        }</tbody>
+    </table></div>
+}
+@code {
+    private List<Booking> bookings = new();
+    private bool loading = true;
+    private string error = "";
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await StateProvider.GetAuthenticationStateAsync();
+            var username = state.User.Identity?.Name ?? "";
+            var allBookings = await Service.GetBookingsAsync();
+            bookings = allBookings.Where(b => string.Equals(b.CustomerName, username, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        catch (Exception ex) { error = $"Could not load your bookings: {ex.Message}"; }
+        finally { loading = false; }
+    }
+}

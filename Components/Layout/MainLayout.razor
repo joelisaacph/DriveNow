@@ -1,0 +1,50 @@
+@inherits LayoutComponentBase
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<header class="site-header">
+    <div class="top-strip">DRIVENOW · CAR RENTAL</div>
+    <div class="nav-wrap">
+        <a class="brand" href="/">DRIVE<span>NOW</span><small>RENT THE ROAD</small></a>
+        <nav class="main-nav">
+            <a href="/">Home</a>
+            <a href="/cars">Cars</a>
+            <a href="/locations">Locations</a>
+            <AuthorizeView Roles="Customer">
+                <Authorized><a href="/my-bookings">My bookings</a></Authorized>
+            </AuthorizeView>
+            <AuthorizeView Roles="Admin">
+                <Authorized>
+                    <a href="/admin">Admin</a>
+                    <a href="/admin/cars">Manage cars</a>
+                    <a href="/admin/bookings">All bookings</a>
+                </Authorized>
+            </AuthorizeView>
+        </nav>
+        <div class="account-links">
+            <AuthorizeView>
+                <Authorized Context="authState">
+                    <span>@authState.User.Identity?.Name</span>
+                    <button class="nav-button" @onclick="Logout">Logout</button>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="nav-button" href="/login">Login</a>
+                    <a class="nav-button outline" href="/register">Register</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </div>
+</header>
+<main>@Body</main>
+<footer class="site-footer">
+    <strong>DRIVE<span>NOW</span></strong>
+    <span>Car rental made simple.</span>
+</footer>
+
+@code {
+    private void Logout()
+    {
+        Auth.Logout();
+        Nav.NavigateTo("/");
+    }
+}

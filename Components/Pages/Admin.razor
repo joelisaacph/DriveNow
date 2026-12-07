@@ -1,0 +1,9 @@
+@page "/admin"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+<PageTitle>Admin - DriveNow</PageTitle>
+<section class="page-heading"><p class="eyebrow">ADMIN AREA</p><h1>Management</h1><p>Manage the fleet and customer bookings.</p></section>
+<div class="admin-links">
+    <a href="/admin/cars"><strong>Cars</strong><span>Add, update and remove cars →</span></a>
+    <a href="/admin/bookings"><strong>All bookings</strong><span>View and manage customer bookings →</span></a>
+    <a href="/locations"><strong>Locations</strong><span>View rental locations →</span></a>
+</div>

@@ -1,0 +1,87 @@
+@page "/"
+@inject CarService CarService
+@inject NavigationManager Nav
+<PageTitle>DriveNow - Home</PageTitle>
+
+<section class="hero">
+    <div class="hero-copy">
+        <p class="eyebrow">YOUR JOURNEY STARTS HERE</p>
+        <h1>Find the car for your <span>next journey.</span></h1>
+        <p>Choose your car, select your dates and get on the road with DriveNow.</p>
+        <a class="yellow-button" href="/cars">Browse cars <span>→</span></a>
+    </div>
+    <div class="hero-photo"></div>
+</section>
+
+<section class="search-panel">
+    <div><p class="eyebrow">PLAN YOUR TRIP</p><h2>Search for a car</h2></div>
+    <EditForm Model="search" OnValidSubmit="SearchCars" FormName="CarSearchForm">
+        <div class="search-grid">
+            <div><label>Pick-up location</label>
+                <InputSelect class="form-select" @bind-Value="search.LocationId">
+                    <option value="">Choose location</option>
+                    @foreach (var location in locations) { <option value="@location.Id">@location.City</option> }
+                </InputSelect>
+            </div>
+            <div><label>Pick-up date</label><InputDate class="form-control" @bind-Value="search.StartDate" /></div>
+            <div><label>Return date</label><InputDate class="form-control" @bind-Value="search.EndDate" /></div>
+            <button class="yellow-button">Show cars <span>→</span></button>
+        </div>
+        @if (!string.IsNullOrEmpty(error)) { <p class="form-error">@error</p> }
+    </EditForm>
+</section>
+
+<section class="featured">
+    <div class="section-title"><div><p class="eyebrow">THE DRIVENOW FLEET</p><h2>Cars for your plans</h2></div><a href="/cars">View all cars →</a></div>
+    @if (loading) { <p>Loading cars...</p> }
+    else if (!string.IsNullOrEmpty(apiError)) { <p class="api-error">@apiError</p> }
+    else if (!cars.Any()) { <p>No cars are available at the moment.</p> }
+    else
+    {
+        <div class="car-grid">
+        @foreach (var car in cars.Where(c => string.Equals(c.Status, "Available", StringComparison.OrdinalIgnoreCase)).Take(3))
+        {
+            <article class="car-card">
+                <div class="car-image"><span>DRIVENOW</span><div>🚘</div></div>
+                <div class="car-details"><h3>@car.Make @car.Model</h3><p>@car.Year · @car.DailyRate.ToString("C") per day</p><a href="/cars">View car →</a></div>
+            </article>
+        }
+        </div>
+    }
+</section>
+
+@code {
+    private List<Car> cars = new();
+    private List<Location> locations = new();
+    private bool loading = true;
+    private string apiError = "";
+    private string error = "";
+    private SearchModel search = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            cars = await CarService.GetCarsAsync();
+            locations = await LocationService.GetLocationsAsync();
+        }
+        catch (Exception ex) { apiError = $"The API could not be reached: {ex.Message}"; }
+        finally { loading = false; }
+    }
+
+    [Inject] private LocationService LocationService { get; set; } = default!;
+
+    private void SearchCars()
+    {
+        if (string.IsNullOrWhiteSpace(search.LocationId)) { error = "Please choose a pick-up location."; return; }
+        if (search.EndDate <= search.StartDate) { error = "Return date must be after pick-up date."; return; }
+        Nav.NavigateTo($"/cars?locationId={Uri.EscapeDataString(search.LocationId)}&startDate={search.StartDate:yyyy-MM-dd}&endDate={search.EndDate:yyyy-MM-dd}");
+    }
+
+    private class SearchModel
+    {
+        public string LocationId { get; set; } = "";
+        public DateTime StartDate { get; set; } = DateTime.Today.AddDays(1);
+        public DateTime EndDate { get; set; } = DateTime.Today.AddDays(2);
+    }
+}

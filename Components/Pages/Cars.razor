@@ -1,0 +1,48 @@
+@page "/cars"
+@inject CarService Service
+@using Microsoft.AspNetCore.Components
+<PageTitle>Cars - DriveNow</PageTitle>
+<section class="page-heading"><p class="eyebrow">DRIVENOW FLEET</p><h1>Choose your car</h1><p>Browse the cars available for your next journey.</p></section>
+@if (loading) { <p>Loading cars...</p> }
+else if (!string.IsNullOrEmpty(error)) { <div class="api-error">@error</div> }
+else if (!cars.Any(c => string.Equals(c.Status, "Available", StringComparison.OrdinalIgnoreCase))) { <p>No cars are currently available.</p> }
+else
+{
+    <div class="car-grid">
+    @foreach (var car in cars.Where(c => string.Equals(c.Status, "Available", StringComparison.OrdinalIgnoreCase)))
+    {
+        <article class="car-card">
+            <div class="car-image"><span>DRIVENOW</span><div>🚘</div></div>
+            <div class="car-details"><h3>@car.Make @car.Model</h3><p>@car.Year · @car.DailyRate.ToString("C") per day</p>
+                <AuthorizeView Roles="Customer"><Authorized><a href="@ReserveUrl(car.Id)">Book this car →</a></Authorized></AuthorizeView>
+                <AuthorizeView><NotAuthorized><a href="/login">Login to book →</a></NotAuthorized></AuthorizeView>
+            </div>
+        </article>
+    }
+    </div>
+}
+@code {
+    private List<Car> cars = new();
+    private bool loading = true;
+    private string error = "";
+    [SupplyParameterFromQuery(Name = "locationId")] public string? LocationId { get; set; }
+    [SupplyParameterFromQuery(Name = "startDate")] public DateTime? StartDate { get; set; }
+    [SupplyParameterFromQuery(Name = "endDate")] public DateTime? EndDate { get; set; }
+    private string ReserveUrl(int id)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(LocationId))
+            query.Add($"locationId={Uri.EscapeDataString(LocationId)}");
+        if (StartDate.HasValue)
+            query.Add($"startDate={StartDate:yyyy-MM-dd}");
+        if (EndDate.HasValue)
+            query.Add($"endDate={EndDate:yyyy-MM-dd}");
+        return query.Count == 0 ? $"/reserve/{id}" : $"/reserve/{id}?{string.Join("&", query)}";
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        try { cars = await Service.GetCarsAsync(); }
+        catch (Exception ex) { error = $"Could not load cars from the API: {ex.Message}"; }
+        finally { loading = false; }
+    }
+}
